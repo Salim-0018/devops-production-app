@@ -1,0 +1,100 @@
+[1mdiff --git a/Jenkinsfile b/Jenkinsfile[m
+[1mindex 5d13d7a..5f3b675 100644[m
+[1m--- a/Jenkinsfile[m
+[1m+++ b/Jenkinsfile[m
+[36m@@ -1,6 +1,14 @@[m
+ pipeline {[m
+     agent any[m
+ [m
+[32m+[m[32m    environment {[m
+[32m+[m[32m        APP_NAME = 'devops-production'[m
+[32m+[m[32m        NAMESPACE = 'devops-production'[m
+[32m+[m[32m        BACKEND_IMAGE = 'devops-production-backend:latest'[m
+[32m+[m[32m        FRONTEND_IMAGE = 'devops-production-frontend:latest'[m
+[32m+[m[32m        KIND_CLUSTER = 'kind-kube-cluster'[m
+[32m+[m[32m    }[m
+[32m+[m
+     stages {[m
+ [m
+         stage('Checkout') {[m
+[36m@@ -9,7 +17,7 @@[m [mpipeline {[m
+             }[m
+         }[m
+ [m
+[31m-        stage('Backend Check') {[m
+[32m+[m[32m        stage('Backend Install') {[m
+             steps {[m
+                 sh '''[m
+                     cd backend[m
+[36m@@ -31,8 +39,44 @@[m [mpipeline {[m
+         stage('Docker Build') {[m
+             steps {[m
+                 sh '''[m
+[31m-                    docker build -t devops-production-backend:latest ./backend[m
+[31m-                    docker build -t devops-production-frontend:latest ./frontend[m
+[32m+[m[32m                    docker build -t ${BACKEND_IMAGE} ./backend[m
+[32m+[m[32m                    docker build -t ${FRONTEND_IMAGE} ./frontend[m
+[32m+[m[32m                '''[m
+[32m+[m[32m            }[m
+[32m+[m[32m        }[m
+[32m+[m
+[32m+[m[32m        stage('Load Images into Kind') {[m
+[32m+[m[32m            steps {[m
+[32m+[m[32m                sh '''[m
+[32m+[m[32m                    kind load docker-image ${BACKEND_IMAGE} --name ${KIND_CLUSTER}[m
+[32m+[m[32m                    kind load docker-image ${FRONTEND_IMAGE} --name ${KIND_CLUSTER}[m
+[32m+[m[32m                '''[m
+[32m+[m[32m            }[m
+[32m+[m[32m        }[m
+[32m+[m
+[32m+[m[32m        stage('Deploy to Kubernetes') {[m
+[32m+[m[32m            steps {[m
+[32m+[m[32m                sh '''[m
+[32m+[m[32m                    kubectl apply -f k8s/[m
+[32m+[m[32m                '''[m
+[32m+[m[32m            }[m
+[32m+[m[32m        }[m
+[32m+[m
+[32m+[m[32m        stage('Rollout Status') {[m
+[32m+[m[32m            steps {[m
+[32m+[m[32m                sh '''[m
+[32m+[m[32m                    kubectl rollout status deployment/backend -n ${NAMESPACE} --timeout=120s[m
+[32m+[m[32m                    kubectl rollout status deployment/frontend -n ${NAMESPACE} --timeout=120s[m
+[32m+[m[32m                    kubectl rollout status deployment/mysql -n ${NAMESPACE} --timeout=120s[m
+[32m+[m[32m                '''[m
+[32m+[m[32m            }[m
+[32m+[m[32m        }[m
+[32m+[m
+[32m+[m[32m        stage('Verify Deployment') {[m
+[32m+[m[32m            steps {[m
+[32m+[m[32m                sh '''[m
+[32m+[m[32m                    kubectl get pods -n ${NAMESPACE}[m
+[32m+[m[32m                    kubectl get svc -n ${NAMESPACE}[m
+                 '''[m
+             }[m
+         }[m
+[36m@@ -40,11 +84,11 @@[m [mpipeline {[m
+ [m
+     post {[m
+         success {[m
+[31m-            echo 'CI Pipeline completed successfully!'[m
+[32m+[m[32m            echo 'CI/CD Pipeline completed successfully!'[m
+         }[m
+ [m
+         failure {[m
+[31m-            echo 'Pipeline failed!'[m
+[32m+[m[32m            echo 'CI/CD Pipeline failed!'[m
+         }[m
+     }[m
+ }[m
+[1mdiff --git a/frontend/src/App.jsx b/frontend/src/App.jsx[m
+[1mindex 7672531..645d595 100644[m
+[1m--- a/frontend/src/App.jsx[m
+[1m+++ b/frontend/src/App.jsx[m
+[36m@@ -54,5 +54,5 @@[m [mfunction App() {[m
+ }[m
+ [m
+ export default App;[m
+[31m-o[m
+[41m+[m
+ [m
