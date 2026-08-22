@@ -7,6 +7,9 @@ pipeline {
         BACKEND_IMAGE = 'devops-production-backend:latest'
         FRONTEND_IMAGE = 'devops-production-frontend:latest'
         KIND_CLUSTER = 'kind-kube-cluster'
+        DOCKERHUB_USER = 'paul48'
+        DOCKERHUB_REPO = 'devops-production'
+
     }
 
     stages {
@@ -44,6 +47,33 @@ pipeline {
                 '''
             }
         }
+
+
+
+        stage('Docker Push') {
+    steps {
+        withCredentials([
+            usernamePassword(
+                credentialsId: 'dockerhub',
+                usernameVariable: 'DOCKER_USER',
+                passwordVariable: 'DOCKER_PASS'
+            )
+        ]) {
+            sh '''
+                echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+
+                docker tag ${BACKEND_IMAGE} ${DOCKERHUB_USER}/devops-production-backend:latest
+                docker tag ${FRONTEND_IMAGE} ${DOCKERHUB_USER}/devops-production-frontend:latest
+
+                docker push ${DOCKERHUB_USER}/devops-production-backend:latest
+                docker push ${DOCKERHUB_USER}/devops-production-frontend:latest
+
+                docker logout
+            '''
+        }
+    }
+}
+
 
         stage('Load Images into Kind') {
             steps {
