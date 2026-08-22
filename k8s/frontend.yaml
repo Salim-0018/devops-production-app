@@ -15,8 +15,8 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: devops-production-frontend:latest
-          imagePullPolicy: Never
+          image: paul48/devops-production-frontend:latest
+          imagePullPolicy: Always
           ports:
             - containerPort: 80
 

@@ -15,8 +15,8 @@ spec:
     spec:
       containers:
         - name: backend
-          image: devops-production-backend:latest
-          imagePullPolicy: Never
+          image: paul48/devops-production-backend:latest
+          imagePullPolicy: Always
           ports:
             - containerPort: 5000
 
