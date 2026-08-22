@@ -1,6 +1,14 @@
 pipeline {
     agent any
 
+    environment {
+        APP_NAME = 'devops-production'
+        NAMESPACE = 'devops-production'
+        BACKEND_IMAGE = 'devops-production-backend:latest'
+        FRONTEND_IMAGE = 'devops-production-frontend:latest'
+        KIND_CLUSTER = 'kind-kube-cluster'
+    }
+
     stages {
 
         stage('Checkout') {
@@ -9,7 +17,7 @@ pipeline {
             }
         }
 
-        stage('Backend Check') {
+        stage('Backend Install') {
             steps {
                 sh '''
                     cd backend
@@ -31,8 +39,44 @@ pipeline {
         stage('Docker Build') {
             steps {
                 sh '''
-                    docker build -t devops-production-backend:latest ./backend
-                    docker build -t devops-production-frontend:latest ./frontend
+                    docker build -t ${BACKEND_IMAGE} ./backend
+                    docker build -t ${FRONTEND_IMAGE} ./frontend
+                '''
+            }
+        }
+
+        stage('Load Images into Kind') {
+            steps {
+                sh '''
+                    kind load docker-image ${BACKEND_IMAGE} --name ${KIND_CLUSTER}
+                    kind load docker-image ${FRONTEND_IMAGE} --name ${KIND_CLUSTER}
+                '''
+            }
+        }
+
+        stage('Deploy to Kubernetes') {
+            steps {
+                sh '''
+                    kubectl apply -f k8s/
+                '''
+            }
+        }
+
+        stage('Rollout Status') {
+            steps {
+                sh '''
+                    kubectl rollout status deployment/backend -n ${NAMESPACE} --timeout=120s
+                    kubectl rollout status deployment/frontend -n ${NAMESPACE} --timeout=120s
+                    kubectl rollout status deployment/mysql -n ${NAMESPACE} --timeout=120s
+                '''
+            }
+        }
+
+        stage('Verify Deployment') {
+            steps {
+                sh '''
+                    kubectl get pods -n ${NAMESPACE}
+                    kubectl get svc -n ${NAMESPACE}
                 '''
             }
         }
@@ -40,11 +84,11 @@ pipeline {
 
     post {
         success {
-            echo 'CI Pipeline completed successfully!'
+            echo 'CI/CD Pipeline completed successfully!'
         }
 
         failure {
-            echo 'Pipeline failed!'
+            echo 'CI/CD Pipeline failed!'
         }
     }
 }
